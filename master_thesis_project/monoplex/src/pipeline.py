@@ -10,10 +10,11 @@ import time
 
 from src import utils
 from src import create_weights
+from src import centralities
 
 NUMBER_OF_PROCESSES = 8
 
-def run(dataset, type, n_simulations):
+def run(dataset, type, n_simulations, metric=None, top_k=None):
     graph = utils.load_graph(dataset)
 
     if type == "ndlib":
@@ -27,12 +28,18 @@ def run(dataset, type, n_simulations):
     elif type == 'weighted':
         graph = create_weights.w_weighted(graph)
     elif type == 'trivalency':
-        graph = create_weights.w_trivalency(graph) 
+        graph = create_weights.w_trivalency(graph)
 
     average_weight = np.mean([data['weight'] for _, _, data in graph.edges(data=True)])
     print(f"Average edge weight: {average_weight}")
 
-    IA, time_per_simulation = live_edge_simulation(n_simulations, graph)
+    if metric is not None and top_k is not None:
+        graph = centralities.assign_centrality(graph, metric)
+        seed_nodes = centralities.get_nodes(graph, metric, top_k)
+    else:
+        seed_nodes = None
+
+    IA, time_per_simulation = live_edge_simulation(n_simulations, graph, seed_nodes)
     return IA, time_per_simulation, average_weight
 
 # NDLib simulator
@@ -101,9 +108,15 @@ def ndlib_simulation_process(graph, n_nodes, n_simulations, queue):
     print('Process done!')
 
 # Live-edge simulator
-def live_edge_simulation(n_simulations, graph):
+def live_edge_simulation(n_simulations, graph, seed_nodes=None):    
     n_nodes = len(graph.nodes())
-    IA = np.zeros((n_nodes, n_nodes))
+
+    if seed_nodes is None:
+        seed_nodes = range(n_nodes)
+
+    IA = np.zeros((n_nodes, len(seed_nodes)))
+
+    print("number of seed nodes:", len(seed_nodes))
 
     start_time = time.time()
 
@@ -112,10 +125,12 @@ def live_edge_simulation(n_simulations, graph):
 
         live_edge_graph = create_live_edge_graph(graph)
 
-        for seed in range(n_nodes):
+        seed_id = 0
+        for seed in seed_nodes:
             activated_nodes = get_activated_nodes(live_edge_graph, seed)
             for node in activated_nodes:
-                IA[node][seed] += 1
+                IA[node][seed_id] += 1
+            seed_id += 1
 
     time_per_simulation = (time.time() - start_time) / n_simulations
     IA /= n_simulations

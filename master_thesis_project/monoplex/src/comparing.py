@@ -2,6 +2,7 @@ import pandas as pd
 from scipy.stats import kruskal, chi2_contingency, fisher_exact
 import json
 import numpy as np
+from sklearn.metrics import adjusted_rand_score
 
 import utils
 import clustering_methods
@@ -239,3 +240,17 @@ def values_gs():
         print("Kruskal–Wallis h_index:")
         print(results['h_index'])
         print()
+
+### FAST IAC ###
+
+def values_fast_iac():
+    normal_values_file = json.load(open("monoplex/output/cosponsorship_weighted_10000_2/clusters.json"))
+    normal_values = json_to_array(normal_values_file)
+
+    for top_k in [438]:
+        fast_values_file = json.load(open(f"monoplex/output/fast/cosponsorship_degree_{top_k}/clusters.json"))
+        fast_values = json_to_array(fast_values_file)
+
+        # compute ari against normal values
+        ari = adjusted_rand_score(normal_values, fast_values)
+        print(f"Top {top_k} - ARI: {ari}")
