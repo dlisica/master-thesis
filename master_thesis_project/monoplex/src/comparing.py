@@ -2,9 +2,12 @@ import pandas as pd
 from scipy.stats import kruskal, chi2_contingency, fisher_exact
 import json
 import numpy as np
+from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
 
 import utils
 import clustering_methods
+import ploting
+import matplotlib.pyplot as plt
 
 def json_to_array(json):
     max_node_id = max(node for nodes in json.values() for node in nodes)
@@ -239,3 +242,45 @@ def values_gs():
         print("Kruskal–Wallis h_index:")
         print(results['h_index'])
         print()
+
+### FAST IAC ###
+
+def get_fast_iac_steps(dataset):
+    if dataset == "cosponsorship":
+        return [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]
+    elif dataset == "twitch":
+        return [400, 800, 1200, 1600, 2000, 2400, 2800, 3200, 3600, 4000, 4400, 4800, 5200, 5600, 6000, 6400, 6800]
+    elif dataset == "gs":
+        return [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000]
+    else:
+        raise ValueError(f"Unknown dataset: {dataset}")
+    
+def get_normal_running_time(dataset):
+    if dataset == "cosponsorship":
+        return 0.018
+    elif dataset == "twitch":
+        return 0.155
+    elif dataset == "gs":
+        return 0.496
+    else:
+        raise ValueError(f"Unknown dataset: {dataset}")
+
+def values_fast_iac(dataset):
+    normal_values_file = json.load(open(f"monoplex/output/{dataset}_weighted_10000_2/clusters.json"))
+    normal_values = json_to_array(normal_values_file)
+
+    ari_values = {}
+    array = get_fast_iac_steps(dataset)
+    for metrics in ['page_rank', 'degree', 'betweenness', 'random']:
+        ari_values[metrics] = []
+        for top_k in array:
+            fast_values_file = json.load(open(f"monoplex/output/fast/{dataset}_{metrics}_{top_k}/clusters.json"))
+            fast_values = json_to_array(fast_values_file)
+
+            ari = adjusted_rand_score(normal_values, fast_values)
+            #print(f"{metrics} {top_k} - ARI: {ari}")
+            
+            ari_values[metrics].append(ari)
+    
+    ploting.heuristics_results(dataset, ari_values, array)
+    ploting.running_time_linechart(dataset, array, normal_running_time=get_normal_running_time(dataset))

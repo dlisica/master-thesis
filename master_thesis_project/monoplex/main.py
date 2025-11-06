@@ -4,20 +4,22 @@ import json
 
 from src import pipeline
 from src import reporting
-OUTPUT_PATH = 'monoplex/output'
+OUTPUT_PATH = 'monoplex/output' # or 'monoplex/output/fast'
 
 def main():
-    dataset = "cosponsorship"  # options: gs, cosponsorship, twitch, flickr_friendship, flickr_tag_similarity
+    dataset = "twitch"  # options: gs, cosponsorship, twitch, flickr_friendship, flickr_tag_similarity
     type = "weighted" # options: ndlib, random, uniform, weighted, trivalency
     n_simulations = 10_000
     n_clusters = 2
+    metric = 'page_rank'  # options: degree, betweenness, page_rank, random
+    top_k = 25  # number of seed nodes
 
     #create output subfolder
     output_folder = f'{OUTPUT_PATH}/{dataset}_{type}_{n_simulations}_{n_clusters}'
     os.makedirs(output_folder, exist_ok=True)
 
     #simulator
-    IA,time_per_simulation,average_weight = pipeline.run(dataset, type, n_simulations)
+    IA,time_per_simulation,average_weight = pipeline.run(dataset, type, n_simulations, metric, top_k)
     np.save(f"{output_folder}/IA.npy", IA)
 
     #clustering
