@@ -39,8 +39,10 @@ def run(dataset, type, n_simulations, metric=None, top_k=None):
     else:
         seed_nodes = None
 
+    top_k_nodes = centralities.get_nodes(graph, metric, top_k)
+
     IA, time_per_simulation = live_edge_simulation(n_simulations, graph, seed_nodes)
-    return IA, time_per_simulation, average_weight
+    return IA, time_per_simulation, average_weight, top_k_nodes
 
 # NDLib simulator
 def ndlib_simulation(n_simulations, graph, n_processes):
@@ -121,7 +123,7 @@ def live_edge_simulation(n_simulations, graph, seed_nodes=None):
     start_time = time.time()
 
     for index in range(n_simulations):
-        print(f"Simulation {index + 1}/{n_simulations}")
+        #print(f"Simulation {index + 1}/{n_simulations}")
 
         live_edge_graph = create_live_edge_graph(graph)
 
@@ -175,9 +177,9 @@ def get_activated_nodes(live_edge_graph, seed):
     return list(reachable)
 
 # Clustering
-def clustering(n_clusters, IA):
+def clustering(n_clusters, IA, top_k_nodes=None):
     # normalization
-    IA = normalize_offdiag(IA)
+    IA = normalize_rows(IA, top_k_nodes)
 
     labels = KMeans(n_clusters=n_clusters, random_state=1, n_init='auto').fit_predict(IA)
 
@@ -206,5 +208,33 @@ def normalize_offdiag(A):
     sigma[sigma == 0] = 1.0
     B = (B - mu[:,None]) / sigma[:,None]
     np.fill_diagonal(B, 0.0)
+
+    return B
+
+def normalize_rows(A, top_k_nodes):    
+    B = A.copy().astype(float)
+    seed_id = 0
+    for node_index in top_k_nodes:
+        B[node_index][seed_id] = 0
+        seed_id += 1
+
+    # Compute row means (excluding pivot elements which are now 0)
+    n_pivots = len(top_k_nodes)
+    row_sum = B.sum(axis=1)
+    mu = row_sum / (n_pivots - 1)  # n_pivots - 1 because one pivot per row is zeroed
+
+    # Compute row standard deviations
+    sq = ((B - mu[:, None])**2).sum(axis=1)
+    sigma = np.sqrt(sq / (n_pivots - 1))
+    sigma[sigma == 0] = 1.0  # Avoid division by zero
+
+    # Normalize rows using z-score
+    B = (B - mu[:, None]) / sigma[:, None]
+
+    # Zero out the pivot elements again after normalization
+    seed_id = 0
+    for node_index in top_k_nodes:
+        B[node_index][seed_id] = 0
+        seed_id += 1
 
     return B
